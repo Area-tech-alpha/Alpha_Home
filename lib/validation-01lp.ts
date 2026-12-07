@@ -30,6 +30,7 @@ export const leadSchema01lp = z
     telefone: z
       .string()
       .min(1, "Telefone obrigatório")
+      .max(20)
       .refine((v) => isValidPhoneNumber(v), "Telefone inválido"),
     empresa: z.string().trim().min(2, "Nome da empresa obrigatório").max(160),
     segmento: z.string().min(1, "Selecione um segmento").max(80),
