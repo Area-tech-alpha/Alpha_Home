@@ -26,6 +26,12 @@ function loadPhoneField() {
   return phoneFieldPromise;
 }
 
+// Campo provisório: só dígitos, espaço, parênteses, + e -; cabe "+55 (61) 99999-9999".
+const PHONE_RAW_MAX = 20;
+function sanitizePhone(raw: string) {
+  return raw.replace(/[^\d\s()+-]/g, "").slice(0, PHONE_RAW_MAX);
+}
+
 function fallbackToE164(raw: string) {
   const digits = raw.replace(/\D/g, "");
   return digits ? `+55${digits}` : undefined;
@@ -101,6 +107,16 @@ export default function LeadFormPop({ slug, submit, nota }: { slug: IscaSlug; su
       investiria: extras ? prev.investiria || "Sim" : "",
     }));
     setErrors((prev) => ({ ...prev, faturamento: undefined, cnpj: undefined, investiria: undefined }));
+  }
+
+  // Valida o telefone ao sair do campo (mesmo schema do envio), sem esperar o submit.
+  async function validatePhoneOnBlur() {
+    const telefone = PhoneField ? values.telefone : fallbackToE164(rawPhoneRef.current);
+    if (!telefone) return;
+    const schema =
+      (await import("@/lib/validation-pop")).leadSchemaPop.in;
+    const r = schema.shape.telefone.safeParse(telefone);
+    setErrors((prev) => ({ ...prev, telefone: r.success ? undefined : r.error.issues[0]?.message }));
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -282,6 +298,7 @@ export default function LeadFormPop({ slug, submit, nota }: { slug: IscaSlug; su
         {PhoneField ? (
           <PhoneField
             value={values.telefone}
+            onBlur={validatePhoneOnBlur}
             onChange={(v) => set("telefone", v)}
             placeholder={f.telefone.placeholder}
             invalid={!!errors.telefone}
@@ -299,15 +316,18 @@ export default function LeadFormPop({ slug, submit, nota }: { slug: IscaSlug; su
               id="telefone"
               name="telefone"
               type="tel"
-              inputMode="numeric"
+              inputMode="tel"
               autoComplete="tel"
+              maxLength={PHONE_RAW_MAX}
               placeholder={f.telefone.placeholder}
               value={rawPhone}
               onChange={(e) => {
-                rawPhoneRef.current = e.target.value;
-                setRawPhone(e.target.value);
+                const v = sanitizePhone(e.target.value);
+                rawPhoneRef.current = v;
+                setRawPhone(v);
               }}
               onFocus={() => setPhoneFocused(true)}
+              onBlur={validatePhoneOnBlur}
               aria-invalid={!!errors.telefone}
               aria-describedby="erro-telefone"
               className="PhoneInputInput"
